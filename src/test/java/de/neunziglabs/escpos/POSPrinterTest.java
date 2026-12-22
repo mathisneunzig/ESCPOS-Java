@@ -17,7 +17,6 @@ import java.io.ByteArrayOutputStream;
 import javax.print.Doc;
 import javax.print.DocPrintJob;
 import javax.print.PrintService;
-import javax.print.attribute.PrintRequestAttributeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +42,7 @@ class POSPrinterTest {
         DocPrintJob job = mock(DocPrintJob.class);
         when(service.createPrintJob()).thenReturn(job);
         when(service.getName()).thenReturn("Test");
-        org.mockito.Mockito.doThrow(new javax.print.PrintException("offline")).when(job).print(any(Doc.class), any(PrintRequestAttributeSet.class));
+        org.mockito.Mockito.doThrow(new javax.print.PrintException("offline")).when(job).print(any(Doc.class), any());
         assertThrows(POSException.class, () -> new POSPrinter(service).print(new POSDocument()));
     }
 
