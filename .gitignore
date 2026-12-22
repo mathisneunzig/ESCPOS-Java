@@ -1,8 +1,9 @@
-bin
-./bin
-/bin
-/bin/
-target
-./target
-/target
-/target/
+target/
+bin/
+.classpath
+.project
+.settings/
+.idea/
+*.iml
+.DS_Store
+*.bin

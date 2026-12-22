@@ -1,103 +1,51 @@
 package de.neunziglabs.escpos;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 
-public class POSQRCode extends POSComponent {
-    private final String data;
-    private final POSQRCodeSize size;
+/** QR code (model 1, model 2 or micro QR). Data is encoded as UTF-8 unless given as bytes. */
+public final class POSQRCode extends POS2DCode {
+    private final int moduleSize;
     private final POSQRCodeErrorCorrection errorCorrection;
+    private final POSQRModel model;
 
-    private POSQRCode(Builder builder) {
-        this.data = builder.data;
-        this.size = builder.size;
-        this.errorCorrection = builder.errorCorrection;
+    private POSQRCode(Builder b) {
+        super(b.data, b.alignment);
+        if (b.data.length > 7089) {
+            throw new IllegalArgumentException("QR code data too long (max 7089 bytes)");
+        }
+        this.moduleSize = POSCommand.check(b.moduleSize, 1, 16, "QR module size");
+        this.errorCorrection = b.errorCorrection;
+        this.model = b.model;
     }
 
     @Override
-    public byte[] toBytes() {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try {
-            // Select QR Code Model (Model 2)
-            output.write(POSCommand.GS);
-            output.write(0x28);
-            output.write(0x6B);
-            output.write(4);
-            output.write(0);
-            output.write(49);
-            output.write(65);
-            output.write(50);
-            output.write(0);
+    int cn() {
+        return 49;
+    }
 
-            // Set QR Code Size
-            output.write(POSCommand.GS);
-            output.write(0x28);
-            output.write(0x6B);
-            output.write(3);
-            output.write(0);
-            output.write(49);
-            output.write(67);
-            output.write(size.getValue());
-
-            // Set QR Code Error Correction Level
-            output.write(POSCommand.GS);
-            output.write(0x28);
-            output.write(0x6B);
-            output.write(3);
-            output.write(0);
-            output.write(49);
-            output.write(69);
-            output.write(errorCorrection.getValue());
-
-            // Store Data
-            byte[] dataBytes = data.getBytes();
-            int dataLength = dataBytes.length + 3;
-            output.write(POSCommand.GS);
-            output.write(0x28);
-            output.write(0x6B);
-            output.write(dataLength % 256);
-            output.write(dataLength / 256);
-            output.write(49);
-            output.write(80);
-            output.write(48);
-            output.write(dataBytes);
-
-            // Print QR Code
-            output.write(POSCommand.GS);
-            output.write(0x28);
-            output.write(0x6B);
-            output.write(3);
-            output.write(0);
-            output.write(49);
-            output.write(81);
-            output.write(48);
-
-            output.write(POSCommand.LINE_FEED);
-            output.flush();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return output.toByteArray();
+    @Override
+    void writeSetup(ByteArrayOutputStream out) {
+        out.writeBytes(POSCommand.symbol(49, 65, model.getValue(), 0));
+        out.writeBytes(POSCommand.symbol(49, 67, moduleSize));
+        out.writeBytes(POSCommand.symbol(49, 69, errorCorrection.getValue()));
     }
 
     public static class Builder {
-        private final String data;
-        private POSQRCodeSize size = POSQRCodeSize.MEDIUM;
+        private final byte[] data;
+        private int moduleSize = 6;
         private POSQRCodeErrorCorrection errorCorrection = POSQRCodeErrorCorrection.MEDIUM;
+        private POSQRModel model = POSQRModel.MODEL_2;
+        private POSTextAlignment alignment = POSTextAlignment.CENTER;
 
-        public Builder(String data) {
-            this.data = data;
-        }
+        public Builder(String data) { this.data = utf8(data); }
+        public Builder(byte[] data) { this.data = data.clone(); }
 
-        public Builder setSize(POSQRCodeSize size) {
-            this.size = size;
-            return this;
-        }
-
-        public Builder setErrorCorrection(POSQRCodeErrorCorrection errorCorrection) {
-            this.errorCorrection = errorCorrection;
-            return this;
-        }
+        /** Module size in dots (1-16). */
+        public Builder setSize(int moduleSize) { this.moduleSize = moduleSize; return this; }
+        public Builder setSize(POSQRCodeSize size) { this.moduleSize = size.getValue(); return this; }
+        public Builder setErrorCorrection(POSQRCodeErrorCorrection ec) { this.errorCorrection = ec; return this; }
+        public Builder setModel(POSQRModel model) { this.model = model; return this; }
+        public Builder setAlignment(POSTextAlignment alignment) { this.alignment = alignment; return this; }
 
         public POSQRCode build() {
             return new POSQRCode(this);

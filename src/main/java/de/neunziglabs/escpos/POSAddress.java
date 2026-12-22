@@ -1,202 +1,79 @@
 package de.neunziglabs.escpos;
 
+import de.neunziglabs.escpos.preset.Address;
+import de.neunziglabs.escpos.preset.POSAddressFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Address builder from version 1. New code can use
+ * {@link de.neunziglabs.escpos.preset.AddressLabelPreset}, which adds a sender
+ * line and a tracking barcode.
+ */
 public class POSAddress extends POSDocument {
-    private POSAddress() {}
+    private POSAddress() {
+    }
 
     public static class Builder {
         private final POSAddress address = new POSAddress();
-
-        private POSAddressType type = POSAddressType.EU;
-        private POSAddressBuildStrategy strategy = POSAddressBuildStrategies.forType(POSAddressType.EU);
-
-        private String recipientName;
-        private String company;
-
-        private String street;
-        private String houseNumber;
-        private String building;
-        private String additionalLine;
-
-        private String postalCode;
-        private String city;
-        private String region;
-        private String country;
-
-        private String prefecture;
-
-        private String district;
-        private String locality;
-
-        private String subLocality1;
-        private String subLocality2;
-        private String subLocality3;
-
+        private final Address.Builder fields = Address.builder();
+        private POSAddressFormat format = POSAddressFormat.EU;
         private POSTextAlignment alignment = POSTextAlignment.LEFT;
         private POSPrintStyle[] styles = new POSPrintStyle[0];
+        private final List<String> before = new ArrayList<>();
+        private final List<String> after = new ArrayList<>();
 
-        private final java.util.List<String> extraLinesBefore = new java.util.ArrayList<>();
-        private final java.util.List<String> extraLinesAfter = new java.util.ArrayList<>();
-
-        public Builder setType(POSAddressType type) {
-            this.type = java.util.Objects.requireNonNull(type, "type must not be null");
-            this.strategy = POSAddressBuildStrategies.forType(this.type);
-            return this;
-        }
-
-        public Builder setBuildStrategy(POSAddressBuildStrategy strategy) {
-            this.strategy = java.util.Objects.requireNonNull(strategy, "strategy must not be null");
-            return this;
-        }
-
-        public Builder setAlignment(POSTextAlignment alignment) {
-            this.alignment = java.util.Objects.requireNonNull(alignment, "alignment must not be null");
-            return this;
-        }
-
-        public Builder setStyle(POSPrintStyle... styles) {
-            this.styles = (styles == null) ? new POSPrintStyle[0] : styles;
-            return this;
-        }
-
-        public Builder setRecipientName(String recipientName) {
-            this.recipientName = recipientName;
-            return this;
-        }
-
-        public Builder setCompany(String company) {
-            this.company = company;
-            return this;
-        }
-
-        public Builder setStreet(String street) {
-            this.street = street;
-            return this;
-        }
-
-        public Builder setHouseNumber(String houseNumber) {
-            this.houseNumber = houseNumber;
-            return this;
-        }
-
-        public Builder setBuilding(String building) {
-            this.building = building;
-            return this;
-        }
-
-        public Builder setAdditionalLine(String additionalLine) {
-            this.additionalLine = additionalLine;
-            return this;
-        }
-
-        public Builder setPostalCode(String postalCode) {
-            this.postalCode = postalCode;
-            return this;
-        }
-
-        public Builder setCity(String city) {
-            this.city = city;
-            return this;
-        }
-
-        public Builder setRegion(String region) {
-            this.region = region;
-            return this;
-        }
-
-        public Builder setCountry(String country) {
-            this.country = country;
-            return this;
-        }
-
-        public Builder setPrefecture(String prefecture) {
-            this.prefecture = prefecture;
-            return this;
-        }
-
-        public Builder setDistrict(String district) {
-            this.district = district;
-            return this;
-        }
-
-        public Builder setLocality(String locality) {
-            this.locality = locality;
-            return this;
-        }
-
-        public Builder setSubLocality1(String subLocality1) {
-            this.subLocality1 = subLocality1;
-            return this;
-        }
-
-        public Builder setSubLocality2(String subLocality2) {
-            this.subLocality2 = subLocality2;
-            return this;
-        }
-
-        public Builder setSubLocality3(String subLocality3) {
-            this.subLocality3 = subLocality3;
-            return this;
-        }
+        public Builder setType(POSAddressType type) { format = type.getFormat(); return this; }
+        public Builder setFormat(POSAddressFormat format) { this.format = format; return this; }
+        public Builder setAlignment(POSTextAlignment alignment) { this.alignment = alignment; return this; }
+        public Builder setStyle(POSPrintStyle... styles) { this.styles = styles == null ? new POSPrintStyle[0] : styles; return this; }
+        public Builder setRecipientName(String v) { fields.name(v); return this; }
+        public Builder setCompany(String v) { fields.company(v); return this; }
+        public Builder setStreet(String v) { fields.street(v); return this; }
+        public Builder setHouseNumber(String v) { fields.houseNumber(v); return this; }
+        public Builder setBuilding(String v) { fields.building(v); return this; }
+        public Builder setAdditionalLine(String v) { fields.additional(v); return this; }
+        public Builder setPostalCode(String v) { fields.postalCode(v); return this; }
+        public Builder setCity(String v) { fields.city(v); return this; }
+        public Builder setRegion(String v) { fields.region(v); return this; }
+        public Builder setCountry(String v) { fields.country(v); return this; }
+        public Builder setPrefecture(String v) { fields.prefecture(v); return this; }
+        public Builder setDistrict(String v) { fields.district(v); return this; }
+        public Builder setLocality(String v) { fields.locality(v); return this; }
 
         public Builder addLineBefore(String line) {
-            if (line != null && !line.trim().isEmpty()) {
-                extraLinesBefore.add(line);
+            if (line != null && !line.isBlank()) {
+                before.add(line);
             }
             return this;
         }
 
         public Builder addLineAfter(String line) {
-            if (line != null && !line.trim().isEmpty()) {
-                extraLinesAfter.add(line);
+            if (line != null && !line.isBlank()) {
+                after.add(line);
             }
             return this;
         }
 
-        public Builder addComponent(POSComponent component) {
-            address.addComponent(component);
-            return this;
-        }
+        public Builder addComponent(POSComponent component) { address.add(component); return this; }
+        public Builder addFeed() { address.feed(); return this; }
+        public Builder addFeed(int count) { address.feed(count); return this; }
 
-        public Builder addFeed() {
-            address.addLineFeed();
-            return this;
-        }
-
-        public Builder addFeed(int count) {
-            address.addLineFeed(count);
-            return this;
+        /** The address lines in print order. */
+        public List<String> lines() {
+            List<String> out = new ArrayList<>(before);
+            out.addAll(format.lines(fields.build()));
+            out.addAll(after);
+            return out;
         }
 
         public POSAddress build() {
-            strategy.build(address, toModel());
-            address.addLineFeed(5);
+            POSStyle style = POSStyle.fromPrintStyles(alignment, List.of(styles));
+            for (String line : lines()) {
+                address.add(new POSText(line, style));
+            }
+            address.feed(5);
             return address;
-        }
-
-        private POSAddressModel toModel() {
-            return new POSAddressModel(
-                type,
-                recipientName,
-                company,
-                street,
-                houseNumber,
-                building,
-                additionalLine,
-                postalCode,
-                city,
-                region,
-                country,
-                prefecture,
-                district,
-                locality,
-                subLocality1,
-                subLocality2,
-                subLocality3,
-                alignment,
-                styles,
-                java.util.List.copyOf(extraLinesBefore),
-                java.util.List.copyOf(extraLinesAfter)
-            );
         }
     }
 }

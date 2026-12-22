@@ -1,58 +1,56 @@
 package de.neunziglabs.escpos;
 
+import java.util.Locale;
+
+/**
+ * Simple receipt builder from version 1. For full receipts with taxes and
+ * payments use {@link de.neunziglabs.escpos.preset.ReceiptPreset}.
+ */
 public class POSReceipt extends POSDocument {
-    private POSReceipt() {}
+    private POSReceipt() {
+    }
 
     public static class Builder {
         private final POSReceipt receipt = new POSReceipt();
 
         public Builder setTitle(String title) {
-            receipt.addComponent(new POSText.Builder(title)
-                .setStyle(POSPrintStyle.BOLD, POSPrintStyle.DOUBLE_HEIGHT)
-                .setAlignment(POSTextAlignment.CENTER)
-                .build(), 0);
+            receipt.addComponent(new POSText(title, POSStyle.DEFAULT.bold().size(1, 2).center()), 0);
             return this;
         }
 
         public Builder addItem(String itemName, double price) {
-            receipt.addComponent(new POSText.Builder(String.format("%-20s %10.2f", itemName, price))
-                .build());
+            receipt.add(new POSText(String.format(Locale.US, "%-20s %10.2f", itemName, price)));
             return this;
         }
 
         public Builder addItemStyled(String itemName, double price, POSPrintStyle... styles) {
-            receipt.addComponent(new POSText.Builder(String.format("%-20s %10.2f", itemName, price))
-                .setStyle(styles)
-                .build());
+            receipt.add(new POSText.Builder(String.format(Locale.US, "%-20s %10.2f", itemName, price)).setStyle(styles).build());
             return this;
         }
 
         public Builder setFooter(String footer) {
-            receipt.addComponent(new POSText.Builder(footer)
-                .setAlignment(POSTextAlignment.CENTER)
-                .setStyle(POSPrintStyle.UNDERLINE)
-                .build());
-            receipt.addLineFeed(2);
+            receipt.add(new POSText(footer, POSStyle.DEFAULT.center().underlined()));
+            receipt.feed(2);
             return this;
         }
 
         public Builder addComponent(POSComponent component) {
-            receipt.addComponent(component);
+            receipt.add(component);
             return this;
         }
 
         public Builder addFeed() {
-            receipt.addLineFeed();
+            receipt.feed();
             return this;
         }
 
         public Builder addFeed(int count) {
-            receipt.addLineFeed(count);
+            receipt.feed(count);
             return this;
         }
 
         public POSReceipt build() {
-            receipt.addLineFeed(3);
+            receipt.feed(3);
             return receipt;
         }
     }

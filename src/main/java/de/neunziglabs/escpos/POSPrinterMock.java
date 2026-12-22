@@ -1,23 +1,36 @@
 package de.neunziglabs.escpos;
 
-import java.util.ArrayList;
+import de.neunziglabs.escpos.connection.MockConnection;
 import java.util.List;
 
-public class POSPrinterMock implements POSPrinterInterface {
-    private final List<byte[]> printedData = new ArrayList<>();
+/** Collects print jobs in memory instead of printing. Ignores {@link POSConfig}. */
+public class POSPrinterMock extends POSPrinter {
+    private final MockConnection mock;
+
+    public POSPrinterMock(int... statusResponses) {
+        this(new MockConnection(statusResponses));
+    }
+
+    private POSPrinterMock(MockConnection mock) {
+        super(mock);
+        this.mock = mock;
+    }
 
     @Override
-    public void print(POSDocument document) {
-        byte[] data = document.toBytes();
-        printedData.add(data);
-        System.out.println("[POSPrinterMock] Simulated printing " + data.length + " bytes.");
+    public void print(POSComponent component) {
+        mock.write(component.toBytes());
+    }
+
+    @Override
+    public void print(byte[] data) {
+        mock.write(data);
     }
 
     public List<byte[]> getPrintedData() {
-        return printedData;
+        return mock.getJobs();
     }
 
     public void clearPrintedData() {
-        printedData.clear();
+        mock.getJobs().clear();
     }
 }

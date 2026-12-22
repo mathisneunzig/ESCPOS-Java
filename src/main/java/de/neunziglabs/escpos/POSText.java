@@ -1,85 +1,74 @@
 package de.neunziglabs.escpos;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
-public class POSText extends POSComponent {
+/**
+ * Styled text followed by a line feed. {@code {EUR}}-style placeholders are
+ * expanded. With {@code wrap} the text is word-wrapped to the paper width.
+ */
+public final class POSText implements POSComponent {
     private final String text;
-    private final List<POSPrintStyle> styles;
-    private final POSTextAlignment alignment;
+    private final POSStyle style;
+    private final boolean newline;
+    private final boolean wrap;
 
-    private POSText(Builder builder) {
-        this.text = builder.text;
-        this.styles = builder.styles;
-        this.alignment = builder.alignment;
+    public POSText(String text) {
+        this(text, POSStyle.DEFAULT);
     }
+
+    public POSText(String text, POSStyle style) {
+        this(text, style, true, false);
+    }
+
+    public POSText(String text, POSStyle style, boolean newline, boolean wrap) {
+        this.text = Objects.requireNonNull(text, "text");
+        this.style = Objects.requireNonNull(style, "style");
+        this.newline = newline;
+        this.wrap = wrap;
+    }
+
+    public String getText() { return text; }
+
+    public POSStyle getStyle() { return style; }
 
     @Override
-    public byte[] toBytes() {
-        List<Byte> byteList = new ArrayList<>();
-
-        byteList.add(POSCommand.ESC);
-        byteList.add(POSCommand.ALIGNMENT);
-        byteList.add((byte) alignment.getValue());
-
-        for (POSPrintStyle style : styles) {
-            byteList.add(POSCommand.ESC);
-            byteList.add(POSCommand.STYLE_MODE);
-            byteList.add((byte) style.getValue());
+    public void write(POSContext ctx, ByteArrayOutputStream out) {
+        String printable = ctx.encoder().normalize(POSSpecialCharacter.expand(text));
+        if (wrap) {
+            printable = String.join("\n", POSTextLayout.wrap(printable, ctx.profile().columns(style)));
         }
-
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == '{' && text.indexOf('}', i) > i) {
-                int endIdx = text.indexOf('}', i);
-                String placeholder = text.substring(i + 1, endIdx);
-                POSSpecialCharacter specialChar = getSpecialCharacter(placeholder);
-                if (specialChar != null) {
-                    for (byte b : specialChar.getBytes()) {
-                        byteList.add(b);
-                    }
-                    i = endIdx;
-                    continue;
-                }
-            }
-            byteList.add((byte) text.charAt(i));
+        out.writeBytes(style.commandsFrom(POSStyle.DEFAULT));
+        out.writeBytes(ctx.encoder().encode(printable));
+        if (newline) {
+            out.write(POSCommand.LF);
         }
-
-        byteList.add((byte) '\n');
-
-        byteList.add(POSCommand.ESC);
-        byteList.add(POSCommand.STYLE_MODE);
-        byteList.add((byte) POSPrintStyle.NONE.getValue());
-
-        byte[] byteArray = new byte[byteList.size()];
-        for (int i = 0; i < byteList.size(); i++) {
-            byteArray[i] = byteList.get(i);
-        }
-
-        return byteArray;
+        out.writeBytes(POSStyle.DEFAULT.commandsFrom(style));
     }
 
-    private POSSpecialCharacter getSpecialCharacter(String placeholder) {
-        for (POSSpecialCharacter specialChar : POSSpecialCharacter.values()) {
-            if (specialChar.name().equalsIgnoreCase(placeholder)) {
-                return specialChar;
-            }
-        }
-        return null;
-    }
-
+    /** Builder kept from version 1, extended with the new options. */
     public static class Builder {
         private final String text;
-        private List<POSPrintStyle> styles = new ArrayList<>();
+        private final List<POSPrintStyle> legacyStyles = new ArrayList<>();
+        private POSStyle style;
         private POSTextAlignment alignment = POSTextAlignment.LEFT;
+        private boolean newline = true;
+        private boolean wrap;
 
         public Builder(String text) {
             this.text = text;
         }
 
+        /** Version 1 style flags. */
         public Builder setStyle(POSPrintStyle... styles) {
-            for (POSPrintStyle style : styles) {
-                this.styles.add(style);
-            }
+            legacyStyles.addAll(List.of(styles));
+            return this;
+        }
+
+        public Builder setStyle(POSStyle style) {
+            this.style = style;
             return this;
         }
 
@@ -88,8 +77,20 @@ public class POSText extends POSComponent {
             return this;
         }
 
+        public Builder setNewline(boolean newline) {
+            this.newline = newline;
+            return this;
+        }
+
+        public Builder setWrap(boolean wrap) {
+            this.wrap = wrap;
+            return this;
+        }
+
         public POSText build() {
-            return new POSText(this);
+            POSStyle s = style != null ? style.align(alignment == POSTextAlignment.LEFT ? style.alignment() : alignment)
+                : POSStyle.fromPrintStyles(alignment, legacyStyles);
+            return new POSText(text, s, newline, wrap);
         }
     }
 }

@@ -1,22 +1,33 @@
 package de.neunziglabs.escpos;
 
-public class POSLineFeed extends POSComponent {
-    private final int count;
+import java.io.ByteArrayOutputStream;
+
+/** Feeds paper by a number of lines, or by dots. */
+public final class POSLineFeed implements POSComponent {
+    private final int amount;
+    private final boolean dots;
 
     public POSLineFeed() {
         this(1);
     }
 
-    public POSLineFeed(int count) {
-        this.count = count;
+    public POSLineFeed(int lines) {
+        this(lines, false);
+    }
+
+    public POSLineFeed(int amount, boolean dots) {
+        this.amount = POSCommand.check(amount, 0, 255, dots ? "dots" : "lines");
+        this.dots = dots;
     }
 
     @Override
-    public byte[] toBytes() {
-        byte[] lineFeeds = new byte[count];
-        for (int i = 0; i < count; i++) {
-            lineFeeds[i] = POSCommand.LINE_FEED;
+    public void write(POSContext ctx, ByteArrayOutputStream out) {
+        if (dots) {
+            out.writeBytes(POSCommand.feedDots(amount));
+        } else if (amount == 1) {
+            out.write(POSCommand.LF);
+        } else {
+            out.writeBytes(POSCommand.feedLines(amount));
         }
-        return lineFeeds;
     }
 }

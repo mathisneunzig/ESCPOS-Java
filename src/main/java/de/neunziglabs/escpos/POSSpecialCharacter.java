@@ -1,69 +1,53 @@
 package de.neunziglabs.escpos;
 
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Placeholders such as {@code {EUR}} that can be written inside text and are
+ * replaced by the matching symbol. Symbols the code page cannot print fall
+ * back to an ASCII spelling (for example "EUR").
+ */
 public enum POSSpecialCharacter {
-    USD((byte) 0x24), // United States Dollar ($)
-    EUR("EUR"), // Euro (€)
-    GBP((byte) 0x9C), // British Pound Sterling (£)
-    JPY((byte) 0x9D), // Japanese Yen (¥)
-    CHF("CHF"), // Swiss Franc (CHF)
-    CNY((byte) 0x9D), // Chinese Yuan (¥)
-    INR("INR"), // Indian Rupee (₹)
-    RUB("RUB"), // Russian Ruble (₽)
-    BRL("R$"), // Brazilian Real (R$)
-    ZAR("R"), // South African Rand (R)
-    HKD("HK$"), // Hong Kong Dollar (HK$)
-    PLN("zl"), // Polish Złoty (zł)
-    DKK("DKK"), // Danish Krone (DKK)
-    NOK("NOK"), // Norwegian Krone (NOK)
-    SEK("SEK"), // Swedish Krona (SEK)
-    ISK("ISK"), // Icelandic Króna (ISK)
-    FOK("kr"), // Faroese Króna (kr)
-    AUD("A$"), // Australian Dollar (A$)
-    BSD("B$"), // Bahamian Dollar (B$)
-    BBD("Bds$"), // Barbadian Dollar (Bds$)
-    BZD("BZ$"), // Belize Dollar (BZ$)
-    BMD("Ber$"), // Bermudian Dollar (Ber$)
-    BND("B$"), // Brunei Dollar (B$)
-    CAD("C$"), // Canadian Dollar (C$)
-    KYD("CI$"), // Cayman Islands Dollar (CI$)
-    XCD("EC$"), // Eastern Caribbean Dollar (EC$)
-    FJD("FJ$"), // Fijian Dollar (FJ$)
-    GYD("G$"), // Guyanese Dollar (G$)
-    JMD("J$"), // Jamaican Dollar (J$)
-    KID("$"), // Kiribati Dollar ($)
-    LRD("L$"), // Liberian Dollar (L$)
-    NAD("N$"), // Namibian Dollar (N$)
-    NZD("$NZ"), // New Zealand Dollar ($NZ)
-    SGD("S$"), // Singapore Dollar (S$)
-    SBD("SI$"), // Solomon Islands Dollar (SI$)
-    SRD("SRD"), // Surinamese Dollar (SRD)
-    TWD("NT$"), // New Taiwan Dollar (NT$)
-    TTD("TT$"), // Trinidad and Tobago Dollar (TT$)
-    TVD("TV$"), // Tuvaluan Dollar (TV$)
-    USD_ALT("US$"), // United States Dollar (US$)
-    ARS("Arg$"), // Argentine Peso (Arg$)
-    CLP("Ch$"), // Chilean Peso (Ch$)
-    COP("Col$"), // Colombian Peso (Col$)
-    CUP("Cu$"), // Cuban Peso (Cu$)
-    DOP("RD$"), // Dominican Peso (RD$)
-    MXN("Mex$"), // Mexican Peso (Mex$)
-    UYU("$U"); // Uruguayan Peso ($U)
+    USD("$"), EUR("€"), GBP("£"), JPY("¥"), CNY("¥"), CHF("CHF"), INR("₹"), RUB("₽"), BRL("R$"),
+    ZAR("R"), HKD("HK$"), PLN("zł"), DKK("kr"), NOK("kr"), SEK("kr"), ISK("kr"), FOK("kr"),
+    AUD("A$"), BSD("B$"), BBD("Bds$"), BZD("BZ$"), BMD("Ber$"), BND("B$"), CAD("C$"), KYD("CI$"),
+    XCD("EC$"), FJD("FJ$"), GYD("G$"), JMD("J$"), KID("$"), LRD("L$"), NAD("N$"), NZD("$NZ"),
+    SGD("S$"), SBD("SI$"), SRD("SRD"), TWD("NT$"), TTD("TT$"), TVD("TV$"), USD_ALT("US$"),
+    ARS("Arg$"), CLP("Ch$"), COP("Col$"), CUP("Cu$"), DOP("RD$"), MXN("Mex$"), UYU("$U"),
+    KRW("₩"), TRY("₺"), ILS("₪"), VND("₫"), UAH("₴"), PHP("₱"), THB("฿"), CENT("¢"),
+    DEGREE("°"), SECTION("§"), COPYRIGHT("©"), REGISTERED("®");
 
-    private final byte[] value;
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_]+)}");
 
-    POSSpecialCharacter(byte value) {
-        this.value = new byte[]{value};
+    private final String symbol;
+
+    POSSpecialCharacter(String symbol) {
+        this.symbol = symbol;
     }
 
-    POSSpecialCharacter(String value) {
-        this.value = value.getBytes();
+    public String getSymbol() {
+        return symbol;
     }
 
-    POSSpecialCharacter(byte[] value) {
-        this.value = value;
-    }
-
-    public byte[] getBytes() {
-        return value;
+    /** Replace every known {@code {NAME}} placeholder; unknown ones stay as they are. */
+    public static String expand(String text) {
+        if (text.indexOf('{') < 0) {
+            return text;
+        }
+        Matcher m = PLACEHOLDER.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String replacement = m.group();
+            try {
+                replacement = valueOf(m.group(1).toUpperCase(Locale.ROOT)).symbol;
+            } catch (IllegalArgumentException ignored) {
+                // not a placeholder
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 }
